@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Somnia Snowball Dash</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #1b2845, #050814);
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+      background: rgba(15, 23, 42, 0.9);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      text-align: center;
+      opacity: 0.85;
+      margin-bottom: 12px;
+    }
+
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+    }
+
+    .hud span {
+      font-weight: 600;
+    }
+
+    #gameArea {
+      position: relative;
+      width: 100%;
+      height: 350px;
+      background: linear-gradient(180deg, #0f172a, #020617);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      margin-bottom: 12px;
+      touch-action: manipulation;
+    }
+
+    #gameArea::before {
+      content: "Tap the gifts! 🎁";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      opacity: 0.3;
+      font-size: 1rem;
+      pointer-events: none;
+    }
+
+    .gift {
+      position: absolute;
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 30% 30%, #facc15, #f97316);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 22px;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(248, 250, 252, 0.8);
+      animation: pop 0.15s ease-out;
+      user-select: none;
+    }
+
+    @keyframes pop {
+      from {
+        transform: scale(0.3);
+        opacity: 0;
+      }
+      to {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+
+    #startBtn {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: none;
+      background: #22c55e;
+      color: #0b1120;
+      font-weight: 600;
+      font-size: 1rem;
+      cursor: pointer;
+      margin-bottom: 8px;
+    }
+
+    #startBtn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    #message {
+      text-align: center;
+      font-size: 0.9rem;
+      min-height: 18px;
+    }
+
+    .highlight {
+      color: #facc15;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Somnia Snowball Dash ❄️</h1>
+    <p class="subtitle">Tap the falling gifts before they disappear!</p>
+
+    <div class="hud">
+      <div>Time: <span id="time">30</span>s</div>
+      <div>Score: <span id="score">0</span></div>
+      <div>Best: <span id="bestScore">0</span></div>
+    </div>
+
+    <div id="gameArea"></div>
+
+    <button id="startBtn">Start Game</button>
+    <p id="message"></p>
+  </div>
+
+  <script>
+    const gameArea = document.getElementById("gameArea");
+    const startBtn = document.getElementById("startBtn");
+    const timeEl = document.getElementById("time");
+    const scoreEl = document.getElementById("score");
+    const bestScoreEl = document.getElementById("bestScore");
+    const messageEl = document.getElementById("message");
+
+    let score = 0;
+    let timeLeft = 30;
+    let timerInterval = null;
+    let spawnInterval = null;
+    let isPlaying = false;
+
+    // Load best score from localStorage
+    const BEST_KEY = "somnia_snowball_best_score";
+    function loadBestScore() {
+      const saved = localStorage.getItem(BEST_KEY);
+      const best = saved ? parseInt(saved, 10) : 0;
+      bestScoreEl.textContent = best;
+      return best;
+    }
+
+    function saveBestScore(newScore) {
+      const best = loadBestScore();
+      if (newScore > best) {
+        localStorage.setItem(BEST_KEY, String(newScore));
+        bestScoreEl.textContent = newScore;
+        return true;
+      }
+      return false;
+    }
+
+    loadBestScore();
+
+    function resetGame() {
+      score = 0;
+      timeLeft = 30;
+      scoreEl.textContent = "0";
+      timeEl.textContent = String(timeLeft);
+      messageEl.textContent = "";
+      gameArea.innerHTML = "";
+    }
+
+    function startGame() {
+      if (isPlaying) return;
+      isPlaying = true;
+      resetGame();
+      startBtn.disabled = true;
+
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        timeEl.textContent = String(timeLeft);
+        if (timeLeft <= 0) {
+          endGame();
+        }
+      }, 1000);
+
+      spawnInterval = setInterval(spawnGift, 650);
+      // spawn beberapa gift di awal
+      spawnGift();
+      spawnGift();
+    }
+
+    function endGame() {
+      if (!isPlaying) return;
+      isPlaying = false;
+      clearInterval(timerInterval);
+      clearInterval(spawnInterval);
+      timerInterval = null;
+      spawnInterval = null;
+      startBtn.disabled = false;
+      gameArea.innerHTML = "";
+
+      const isBest = saveBestScore(score);
+      let msg = `Game over! Your score: ${score}.`;
+      if (isBest) {
+        msg += " New best score! 🎉";
+      }
+      messageEl.innerHTML = msg;
+
+      // di sini nanti kita sambung ke smart contract
+      // submitScoreOnChain(score);
+    }
+
+    function spawnGift() {
+      if (!isPlaying) return;
+
+      const gift = document.createElement("div");
+      gift.className = "gift";
+      gift.textContent = "🎁";
+
+      const areaRect = gameArea.getBoundingClientRect();
+      const size = 42; // sesuai CSS
+      const maxLeft = gameArea.clientWidth - size;
+      const maxTop = gameArea.clientHeight - size;
+
+      const left = Math.random() * maxLeft;
+      const top = Math.random() * maxTop;
+
+      gift.style.left = left + "px";
+      gift.style.top = top + "px";
+
+      gift.addEventListener("click", () => {
+        if (!isPlaying) return;
+        score += 1;
+        scoreEl.textContent = String(score);
+        gift.remove();
+      });
+
+      // untuk tap di mobile (kadang click kurang responsif)
+      gift.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        if (!isPlaying) return;
+        score += 1;
+        scoreEl.textContent = String(score);
+        gift.remove();
+      });
+
+      gameArea.appendChild(gift);
+
+      // gift hilang otomatis kalau nggak diklik
+      setTimeout(() => {
+        if (gift.parentNode) {
+          gift.remove();
+        }
+      }, 800); // 0.8 detik
+    }
+
+    startBtn.addEventListener("click", startGame);
+  </script>
+</body>
+</html>
